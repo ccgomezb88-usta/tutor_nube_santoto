@@ -1,13 +1,15 @@
 """
-Cliente de Gemini de la app Tutor de la nube.
+Cliente de Gemini de la app Tutor de la nube (v2.0.0).
 
+Mejoras respecto a v1.0.0:
 - Lee la clave de la variable de entorno GEMINI_API_KEY (nunca va en el código).
-- Usa el modelo gratuito gemini-3.5-flash-lite (se puede cambiar con GEMINI_MODELO).
-- Lleva un contador diario de consultas para no agotar la capa gratuita.
-- Si Gemini está saturado (error 500 o 503), espera unos segundos y lo intenta una vez más.
+- Cuota justa: solo descuenta 1 consulta cuando Gemini responde con éxito (no penaliza errores 429/503).
+- Caché en memoria acotada (LRU simple) para reutilizar explicaciones repetidas con latencia <5 ms y 0 cuota.
+- Observabilidad en vivo: mide latencia (ms), llamadas exitosas/fallidas y tasa de aciertos de caché.
 """
-import os
+from collections import OrderedDict
 import datetime
+import os
 import threading
 import time
 
@@ -16,10 +18,22 @@ from google.genai import errors, types
 
 MODELO = os.environ.get("GEMINI_MODELO", "gemini-3.5-flash-lite")
 LIMITE_DIARIO = int(os.environ.get("LIMITE_DIARIO", "50"))   # consultas por día para toda la app
+MAX_CACHE = int(os.environ.get("MAX_CACHE", "60"))           # máximo de entradas en caché (RAM liviana)
 
 _cliente = None                        # se crea la primera vez que se usa
-_bloqueo = threading.Lock()            # evita errores si dos personas consultan a la vez
-_contador = {"fecha": None, "usadas": 0}
+_bloqueo = threading.Lock()            # evita condiciones de carrera entre sesiones
+_cache: OrderedDict = OrderedDict()
+_inicio_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+_estado = {
+    "fecha": None,
+    "usadas": 0,
+    "llamadas_exitosas": 0,
+    "llamadas_fallidas": 0,
+    "aciertos_cache": 0,
+    "latencia_total_ms": 0.0,
+    "ultima_latencia_ms": None,
+}
 
 
 def _obtener_cliente():
@@ -35,16 +49,67 @@ def _obtener_cliente():
 
 def _reiniciar_si_cambio_el_dia():
     hoy = datetime.date.today()
-    if _contador["fecha"] != hoy:
-        _contador["fecha"] = hoy
-        _contador["usadas"] = 0
+    if _estado["fecha"] != hoy:
+        _estado["fecha"] = hoy
+        _estado["usadas"] = 0
 
 
 def consultas_restantes():
     """Cuántas consultas le quedan hoy a la app."""
     with _bloqueo:
         _reiniciar_si_cambio_el_dia()
-        return max(LIMITE_DIARIO - _contador["usadas"], 0)
+        return max(LIMITE_DIARIO - _estado["usadas"], 0)
+
+
+def obtener_cache(clave):
+    """Devuelve el valor en caché si existe y registra el acierto."""
+    with _bloqueo:
+        if clave in _cache:
+            _cache.move_to_end(clave)
+            _estado["aciertos_cache"] += 1
+            return _cache[clave]
+        return None
+
+
+def guardar_cache(clave, valor):
+    """Guarda un resultado en caché con límite fijo para proteger la RAM del contenedor."""
+    with _bloqueo:
+        _cache[clave] = valor
+        _cache.move_to_end(clave)
+        while len(_cache) > MAX_CACHE:
+            _cache.popitem(last=False)
+
+
+def limpiar_cache():
+    """Vacía la caché en memoria."""
+    with _bloqueo:
+        _cache.clear()
+
+
+def obtener_metricas():
+    """Retorna métricas operativas en vivo para el panel de observabilidad."""
+    with _bloqueo:
+        _reiniciar_si_cambio_el_dia()
+        exitosas = _estado["llamadas_exitosas"]
+        aciertos = _estado["aciertos_cache"]
+        total_atendidas = exitosas + aciertos
+        latencia_prom = round(_estado["latencia_total_ms"] / exitosas) if exitosas else 0
+        tasa_cache = round((aciertos / total_atendidas) * 100, 1) if total_atendidas else 0.0
+        usadas = _estado["usadas"]
+        return {
+            "modelo": MODELO,
+            "limite_diario": LIMITE_DIARIO,
+            "usadas": usadas,
+            "restantes": max(LIMITE_DIARIO - usadas, 0),
+            "llamadas_exitosas": exitosas,
+            "llamadas_fallidas": _estado["llamadas_fallidas"],
+            "aciertos_cache": aciertos,
+            "entradas_cache": len(_cache),
+            "tasa_cache_pct": tasa_cache,
+            "latencia_promedio_ms": latencia_prom,
+            "ultima_latencia_ms": _estado["ultima_latencia_ms"],
+            "inicio_utc": _inicio_utc,
+        }
 
 
 def preguntar(contenido, esquema=None, instrucciones=None):
@@ -58,9 +123,8 @@ def preguntar(contenido, esquema=None, instrucciones=None):
     """
     with _bloqueo:
         _reiniciar_si_cambio_el_dia()
-        if _contador["usadas"] >= LIMITE_DIARIO:
+        if _estado["usadas"] >= LIMITE_DIARIO:
             raise RuntimeError("Se agotó la cuota diaria de la app. Intenta de nuevo mañana.")
-        _contador["usadas"] += 1
 
     opciones = {}
     if instrucciones:
@@ -70,17 +134,34 @@ def preguntar(contenido, esquema=None, instrucciones=None):
         opciones["response_schema"] = esquema
     configuracion = types.GenerateContentConfig(**opciones) if opciones else None
 
+    inicio = time.perf_counter()
     for intento in (1, 2):
         try:
-            return _obtener_cliente().models.generate_content(
+            respuesta = _obtener_cliente().models.generate_content(
                 model=MODELO, contents=contenido, config=configuracion
             )
+            latencia_ms = round((time.perf_counter() - inicio) * 1000)
+            with _bloqueo:
+                _reiniciar_si_cambio_el_dia()
+                _estado["usadas"] += 1
+                _estado["llamadas_exitosas"] += 1
+                _estado["latencia_total_ms"] += latencia_ms
+                _estado["ultima_latencia_ms"] = latencia_ms
+            return respuesta
         except errors.ServerError:
-            if intento == 2:            # segundo fallo seguido: se avisa al usuario
+            if intento == 2:            # segundo fallo seguido: no se descuenta cuota
+                with _bloqueo:
+                    _estado["llamadas_fallidas"] += 1
                 raise RuntimeError("Gemini está saturado en este momento. Intenta de nuevo en un minuto.")
             time.sleep(4)               # error 500 o 503: se espera y se reintenta una vez
         except errors.ClientError as e:
+            with _bloqueo:
+                _estado["llamadas_fallidas"] += 1
             if e.code == 429:
                 raise RuntimeError("Se alcanzó el límite de consultas por minuto de Gemini. "
                                    "Espera un minuto e intenta de nuevo.")
+            raise
+        except Exception:
+            with _bloqueo:
+                _estado["llamadas_fallidas"] += 1
             raise
