@@ -156,7 +156,7 @@ def diagrama_tema(titulo, componentes, conexiones, funciones=None):
         if accion:
             ax.text((inicio[0] + fin[0]) / 2, (inicio[1] + fin[1]) / 2 + 0.14,
                     textwrap.shorten(accion, 22, placeholder="…"), ha="center", va="bottom",
-                    fontsize=7.9, color=USTA_AZUL_OSCURO, fontweight="medium", zorder=5,
+                    fontsize=7.9, color=USTA_AZUL_OSCURO, fontweight="normal", zorder=5,
                     bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#CBD5E1", lw=0.8, alpha=0.96))
 
     xs = [p[0] for p in posicion.values()]

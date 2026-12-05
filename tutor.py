@@ -52,6 +52,14 @@ INSTRUCCIONES_CHAT = (
     "Termina con una pregunta corta que invite a pensar. " + REGLAS_COMUNES
 )
 
+INSTRUCCIONES_ASESOR = (
+    "Eres un arquitecto de soluciones en la nube y docente de la Maestría en Ciencia de Datos (USTA). "
+    "A partir del diagnóstico por reglas fijas y las 10 respuestas del usuario, entrega una guía práctica "
+    "en máximo 240 palabras con exactamente tres secciones en Markdown: "
+    "1) **Plan de arranque en 4 pasos**, 2) **Especificaciones y dimensionamiento inicial orientativo** "
+    "(sin inventar precios ni dólares), y 3) **3 riesgos de costo o seguridad a evitar**. " + REGLAS_COMUNES
+)
+
 PREGUNTAS_EJEMPLO = {
     "¿IaaS o PaaS?": "¿Cuál es la diferencia entre IaaS y PaaS? Deme un ejemplo de cada uno en Google Cloud.",
     "¿Cloud Run o GKE?": "¿Cuándo conviene Cloud Run y cuándo conviene GKE?",
@@ -405,3 +413,161 @@ def pestana_preguntar(estado):
     enviar.click(conversar, inputs=[mensaje, estado], outputs=[chat, mensaje, estado, contador])
     mensaje.submit(conversar, inputs=[mensaje, estado], outputs=[chat, mensaje, estado, contador])
     limpiar.click(reiniciar_chat, inputs=[estado], outputs=[chat, mensaje, estado, contador])
+
+
+# ---------- Asesor Cloud (Test de 10 preguntas · v2.1.0) ----------
+
+PRESETS_ASESOR = {
+    "🌐 App Web IA / RAG (Costo mínimo)": [
+        "Asistente de IA generativa / RAG",
+        "Nube pública (100% en el proveedor)",
+        "Prototipo / académico (una sola zona)",
+        "Capa gratuita / costo mínimo (escalar a cero)",
+        "Solo el código y el Dockerfile (Contenedores sin servidor)",
+        "Tráfico variable con picos y horas sin visitas",
+        "Archivos, imágenes, modelos o datasets (Objetos / Buckets)",
+        "Consultas directas o cargas manuales / por lotes",
+        "Modelos LLM por API y búsqueda sobre documentos propios (RAG)",
+        "Intermedio: Auto-Deploy (CI/CD) + gestión de secretos",
+    ],
+    "📊 Pipeline Analítico + ML (Producción)": [
+        "Entrenamiento y despliegue de modelos ML",
+        "Nube pública (100% en el proveedor)",
+        "Producción estándar (alta disponibilidad multizona)",
+        "Equilibrio entre costo y desempeño estable",
+        "Solo el código y el Dockerfile (Contenedores sin servidor)",
+        "Tráfico variable con picos y horas sin visitas",
+        "Grandes volúmenes para análisis SQL (Data Warehouse)",
+        "Consultas directas o cargas manuales / por lotes",
+        "Entrenar, versionar y servir modelos propios (MLOps)",
+        "Empresarial: CI/CD + Infraestructura como Código + IAM y monitoreo",
+    ],
+    "📡 Plataforma IoT Tiempo Real (Híbrida)": [
+        "Plataforma de sensores IoT y tiempo real",
+        "Nube híbrida (conectada a centro de datos propio)",
+        "Misión crítica (multizona con balanceo de carga)",
+        "Equilibrio entre costo y desempeño estable",
+        "Orquestación de muchos microservicios (Kubernetes)",
+        "Carga constante 24/7 con múltiples réplicas",
+        "Grandes volúmenes para análisis SQL (Data Warehouse)",
+        "Sensores IoT con preprocesamiento en el borde (Edge)",
+        "Entrenar, versionar y servir modelos propios (MLOps)",
+        "Empresarial: CI/CD + Infraestructura como Código + IAM y monitoreo",
+    ],
+}
+
+
+def diagnosticar_arquitectura(*respuestas):
+    """Evalúa las 10 respuestas con reglas fijas (0 cuota) y dibuja el diagrama recomendado."""
+    resumen_md, tabla_df, componentes, conexiones, _espec = reglas.evaluar_asesor_cloud(respuestas)
+    tabla_md = reglas.a_markdown(tabla_df)
+    diagrama = dibujo.diagrama_tema("Arquitectura recomendada · Asesor Cloud USTA", componentes, conexiones)
+    guia = reglas.generar_guia_arquitectura_md(respuestas, resumen_md, tabla_md)
+    nota_ia = "_Opcional: haga clic en «✨ Ampliar con consejos de Gemini» si desea un plan de arranque y alertas de riesgo personalizadas (1 consulta)._"
+    return resumen_md, diagrama, tabla_md, nota_ia, guia
+
+
+def ampliar_asesor_gemini(*respuestas):
+    """Solicita a Gemini un plan de arranque práctico a partir del diagnóstico de reglas fijas (con caché)."""
+    resumen_md, tabla_df, componentes, conexiones, espec = reglas.evaluar_asesor_cloud(respuestas)
+    tabla_md = reglas.a_markdown(tabla_df)
+    diagrama = dibujo.diagrama_tema("Arquitectura recomendada · Asesor Cloud USTA", componentes, conexiones)
+    clave_cache = ("asesor_v21", tuple(respuestas))
+
+    en_cache = gc.obtener_cache(clave_cache)
+    if en_cache is not None:
+        detalle = "⚡ **Consejos de Gemini servidos desde caché (0 cuota)**\n\n" + en_cache
+        guia = reglas.generar_guia_arquitectura_md(respuestas, resumen_md, tabla_md, detalle)
+        return resumen_md, diagrama, tabla_md, detalle, guia
+
+    resp_txt = "\n".join(f"- {reglas.PREGUNTAS_ASESOR[i][0]}: {r}" for i, r in enumerate(respuestas))
+    prompt = (
+        f"Respuestas del cuestionario de 10 preguntas:\n{resp_txt}\n\n"
+        f"Diagnóstico por reglas fijas:\n"
+        f"- Modelo de servicio: {espec['modelo_servicio']}\n"
+        f"- Cómputo: {espec['computo']}\n"
+        f"- Datos: {espec['datos']}\n"
+        f"- Despliegue: {espec['despliegue']}\n"
+        f"- Servicios sugeridos: {', '.join(espec['categorias'])}"
+    )
+    try:
+        r = gc.preguntar(prompt, instrucciones=INSTRUCCIONES_ASESOR)
+        cuerpo = r.text or "No se obtuvo respuesta. Intente nuevamente."
+        gc.guardar_cache(clave_cache, cuerpo)
+        lat = gc.obtener_metricas().get("ultima_latencia_ms")
+        lat_txt = f" ({lat} ms)" if lat is not None else ""
+        detalle = f"✨ **Recomendación ampliada por Gemini{lat_txt}**\n\n{cuerpo}"
+    except Exception as error:
+        detalle = (f"⚠️ No fue posible consultar a Gemini: {error}\n\n"
+                   "El diagnóstico por reglas fijas, el diagrama y la tabla multinube siguen completamente disponibles.")
+
+    guia = reglas.generar_guia_arquitectura_md(respuestas, resumen_md, tabla_md, detalle)
+    return resumen_md, diagrama, tabla_md, detalle, guia
+
+
+def pestana_asesor():
+    gr.Markdown(
+        "Responda estas **10 preguntas sencillas** sobre su proyecto para recibir al instante (**sin gastar cuota**) "
+        "una orientación de **modelo de servicio, especificaciones técnicas, diagrama de arquitectura y equivalentes "
+        "en Google Cloud, AWS y Azure**. Luego, si lo desea, puede pedirle a Gemini un plan de arranque."
+    )
+    valores_defecto = PRESETS_ASESOR["🌐 App Web IA / RAG (Costo mínimo)"]
+    resumen_ini, tabla_ini_df, comps_ini, conns_ini, _ = reglas.evaluar_asesor_cloud(valores_defecto)
+    tabla_ini_md = reglas.a_markdown(tabla_ini_df)
+    diag_ini = dibujo.diagrama_tema("Arquitectura recomendada · Asesor Cloud USTA", comps_ini, conns_ini)
+    guia_ini = reglas.generar_guia_arquitectura_md(valores_defecto, resumen_ini, tabla_ini_md)
+
+    gr.Markdown("**Perfiles rápidos de ejemplo** *(clic para precargar las 10 respuestas y luego diagnosticar)*")
+    with gr.Row(elem_classes=["chip-row"]):
+        botones_preset = [
+            (nombre, gr.Button(nombre, size="sm", variant="secondary"))
+            for nombre in PRESETS_ASESOR
+        ]
+
+    dropdowns = []
+    with gr.Row():
+        with gr.Column(scale=1):
+            for idx in range(5):
+                titulo_q, opciones_q = reglas.PREGUNTAS_ASESOR[idx]
+                dropdowns.append(gr.Dropdown(choices=opciones_q, value=valores_defecto[idx], label=titulo_q))
+        with gr.Column(scale=1):
+            for idx in range(5, 10):
+                titulo_q, opciones_q = reglas.PREGUNTAS_ASESOR[idx]
+                dropdowns.append(gr.Dropdown(choices=opciones_q, value=valores_defecto[idx], label=titulo_q))
+
+    with gr.Row():
+        btn_diagnosticar = gr.Button("🧭 Diagnosticar arquitectura (sin IA)", variant="primary", scale=2)
+        btn_gemini = gr.Button("✨ Ampliar con consejos de Gemini", variant="secondary", scale=2)
+        btn_descargar = gr.DownloadButton("📥 Descargar guía (.md)", value=guia_ini, scale=1)
+
+    with gr.Row():
+        with gr.Column(scale=5):
+            resumen_out = gr.Markdown(resumen_ini)
+            detalle_gemini_out = gr.Markdown(
+                "_Opcional: haga clic en «✨ Ampliar con consejos de Gemini» si desea un plan de arranque y alertas de riesgo personalizadas (1 consulta)._"
+            )
+        with gr.Column(scale=6):
+            diagrama_out = gr.Image(label="Diagrama de arquitectura sugerida", value=diag_ini)
+            gr.Markdown("**Servicios recomendados en Google Cloud, AWS y Azure** *(tabla oficial verificada)*")
+            tabla_out = gr.Markdown(tabla_ini_md)
+
+    # Conectar presets para cargar las 10 respuestas y ejecutar diagnóstico inmediato
+    for nombre, btn in botones_preset:
+        vals = PRESETS_ASESOR[nombre]
+
+        def _cargar_preset(v=vals):
+            res = diagnosticar_arquitectura(*v)
+            return [*v, *res]
+
+        btn.click(_cargar_preset, outputs=[*dropdowns, resumen_out, diagrama_out, tabla_out, detalle_gemini_out, btn_descargar])
+
+    btn_diagnosticar.click(
+        diagnosticar_arquitectura,
+        inputs=dropdowns,
+        outputs=[resumen_out, diagrama_out, tabla_out, detalle_gemini_out, btn_descargar],
+    )
+    btn_gemini.click(
+        ampliar_asesor_gemini,
+        inputs=dropdowns,
+        outputs=[resumen_out, diagrama_out, tabla_out, detalle_gemini_out, btn_descargar],
+    )

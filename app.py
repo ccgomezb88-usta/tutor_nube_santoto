@@ -13,7 +13,7 @@ import gemini_cliente as gc
 import tutor
 from temario import CAPITULOS, TEMAS
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 EQUIPO = (
     "Karol Nathaly Romero González · Daniela Suárez Miranda · "
     "Diana Dorado · Christian Camilo Gómez Bautista"
@@ -94,6 +94,14 @@ TARJETAS_INICIO = """
     </div>
     <h3>Preguntar</h3>
     <p>Chat con el tutor sobre el tema actual (máx. 10 preguntas por conversación) y redacción automática de correos, teléfonos y claves (incl. <code>AQ.</code>).</p>
+  </div>
+  <div class="usta-card">
+    <div class="usta-card-top">
+      <span class="usta-card-icon">🧭</span>
+      <span class="usta-pill pill-hybrid">Test 10 preguntas</span>
+    </div>
+    <h3>Asesor Cloud</h3>
+    <p>Diagnóstico interactivo de 10 preguntas que orienta qué servicio y especificaciones requiere tu proyecto con diagrama USTA, tabla multinube y guía <code>.md</code>.</p>
   </div>
 </div>
 """
@@ -233,7 +241,7 @@ CSS_USTA = """
 /* Tarjetas de módulos en Inicio */
 .usta-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 14px;
   margin: 8px 0 16px 0;
 }
@@ -445,6 +453,8 @@ with gr.Blocks(title="Tutor de la Nube · USTA") as demo:
             tutor.pestana_comparar()
         with gr.Tab("💬 Preguntar"):
             tutor.pestana_preguntar(tema_actual)
+        with gr.Tab("🧭 Asesor Cloud"):
+            tutor.pestana_asesor()
 
     gr.HTML(f"""
     <div class="usta-footer">
