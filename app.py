@@ -13,7 +13,7 @@ import gemini_cliente as gc
 import tutor
 from temario import CAPITULOS, TEMAS
 
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.1.1"
 EQUIPO = (
     "Karol Nathaly Romero González · Daniela Suárez Miranda · "
     "Diana Dorado · Christian Camilo Gómez Bautista"
@@ -366,13 +366,103 @@ button.primary:hover {
   border-radius: 10px;
   background: #F8FAFC;
   border: 1px solid #DCE4EE;
-  font-size: 0.82rem;
-  color: #475569;
+  border-left: 4px solid #EDBE4A;
+  font-size: 0.84rem;
+  color: #1E293B !important;
   display: flex;
   justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.usta-footer span,
+.usta-footer strong {
+  color: #1E293B !important;
+}
+
+.usta-card code,
+.usta-kpi-label,
+.usta-kpi-value,
+.usta-kpi-sub {
+  color: #102B52 !important;
+}
+
+.usta-kpi-label {
+  color: #475569 !important;
+}
+
+.usta-kpi-sub {
+  color: #334155 !important;
+}
+
+.usta-card code {
+  background: #EEF2F7;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #102B52 !important;
+}
+
+/* Soporte nativo para Modo Oscuro (Dark Mode en Gradio / macOS) */
+.dark .usta-card {
+  background: #0B1B34 !important;
+  border-color: #1E3A5F !important;
+  border-top-color: #00A0D5 !important;
+}
+
+.dark .usta-card h3 {
+  color: #FFFFFF !important;
+}
+
+.dark .usta-card p {
+  color: #CBD5E1 !important;
+}
+
+.dark .usta-card code {
+  background: #162B4D !important;
+  color: #F2CC4D !important;
+}
+
+.dark .usta-kpi {
+  background: #0B1B34 !important;
+  border-color: #1E3A5F !important;
+}
+
+.dark .usta-kpi-label {
+  color: #94A3B8 !important;
+}
+
+.dark .usta-kpi-value {
+  color: #FFFFFF !important;
+}
+
+.dark .usta-kpi-sub {
+  color: #CBD5E1 !important;
+}
+
+.dark .usta-progress-track {
+  background: #1E3A5F !important;
+}
+
+.dark .usta-footer {
+  background: #0B1B34 !important;
+  border-color: #1E3A5F !important;
+  border-left-color: #EDBE4A !important;
+  color: #E2E8F0 !important;
+}
+
+.dark .usta-footer span,
+.dark .usta-footer strong {
+  color: #E2E8F0 !important;
+}
+
+.dark .usta-footer strong {
+  color: #F2CC4D !important;
+}
+
+.dark .pill-hybrid { background: #16335B; color: #93C5FD; }
+.dark .pill-rules  { background: #0C3B4E; color: #7DD3FC; }
+.dark .pill-ai     { background: #452B08; color: #FCD34D; }
 """
 
 TEMA_USTA = gr.themes.Soft(

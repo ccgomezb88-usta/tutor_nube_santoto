@@ -6,6 +6,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [2.1.1] — 2026-12-04
+
+### Corregido
+- **Modo oscuro (`app.py`):** corregido el contraste del pie de página de privacidad (`.usta-footer`), las tarjetas de módulos (`.usta-card`) y los KPIs de observabilidad (`.usta-kpi`) cuando el navegador/Gradio usa tema oscuro (`.dark`), aplicando fondo institucional Azul Noche (`#0B1B34`) con texto claro de alto contraste y acento dorado (`#EDBE4A`).
+
+---
+
 ## [2.1.0] — 2026-12-04
 
 ### Agregado
