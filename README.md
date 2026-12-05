@@ -3,7 +3,7 @@
 Aplicación web educativa para el curso **Computación en la Nube** de la **Maestría en Ciencia de Datos** (Facultad de Estadística, Universidad Santo Tomás), empaquetada en un contenedor **Docker** y desplegada en **Render (plan Free)** con **Auto-Deploy** desde GitHub y soporte de **Gemini API (`gemini-3.5-flash-lite`)**.
 
 - **URL pública en producción:** https://tutor-nube-santoto.onrender.com
-- **Versión actual:** `v2.0.0` (ver [CHANGELOG.md](CHANGELOG.md))
+- **Versión actual:** `v2.1.0` (ver [CHANGELOG.md](CHANGELOG.md))
 - **Equipo:** Karol Nathaly Romero González · Daniela Suárez Miranda · Diana Dorado · Christian Camilo Gómez Bautista
 
 ---
@@ -30,11 +30,11 @@ Render PaaS (Plan Free · Docker · Virginia US East · HTTPS)
 | Archivo | Rol en la arquitectura | ¿Usa IA? |
 |---|---|---|
 | `app.py` | Interfaz web Gradio 6, identidad visual oficial USTA, panel de observabilidad y puerto `PORT` para Render | No (orquesta pestañas) |
-| `tutor.py` | Lógica de las 4 pestañas (`Explicar`, `Quiz`, `Comparar`, `Preguntar`) e instrucciones de sistema | Sí (bajo demanda) |
+| `tutor.py` | Lógica de las 5 pestañas (`Explicar`, `Quiz`, `Comparar`, `Preguntar`, `Asesor Cloud`) e instrucciones de sistema | Sí (bajo demanda) |
 | `gemini_cliente.py` | Único cliente de Gemini: lee `GEMINI_API_KEY`, cuota diaria justa, caché LRU en memoria, reintentos y telemetría de latencia | Sí |
 | `esquemas.py` | Esquemas Pydantic (`Explicacion`, `Quiz`, `Componente`, `Conexion`) para salida JSON estructurada | Define contrato IA |
 | `temario.py` | Base verificada escrita a mano: 4 capítulos, 20 temas, 32 categorías multinube y 40 preguntas | No |
-| `reglas.py` | Reglas deterministas: privacidad (incluye claves `AQ.`), validación de diagramas/quiz, calificación, diagnóstico por capítulo, recomendador por caso de uso y exportación `.md` | No |
+| `reglas.py` | Reglas deterministas: privacidad (incluye claves `AQ.`), validación de diagramas/quiz, calificación, diagnóstico por capítulo, recomendador por caso de uso, **test Asesor Cloud de 10 preguntas** y exportación `.md` | No |
 | `dibujo.py` | Renderizado Matplotlib con paleta oficial USTA, limpieza rotativa de temporales y promedio acumulado | No |
 | `assets/escudo_usta.png` | Escudo oficial de la Universidad Santo Tomás | No |
 | `requirements.txt` | Dependencias fijadas con `==` para reproducibilidad | Contenedor |
@@ -69,4 +69,4 @@ La aplicación quedará disponible en `http://localhost:7860`.
 
 ## Versionamiento
 
-Este repositorio utiliza **Versionamiento Semántico (`MAJOR.MINOR.PATCH`)**, etiquetas anotadas de Git (`v1.0.0`, `v2.0.0`) y commits convencionales (`feat:`, `fix:`, `style:`, `docs:`, `chore:`). Consulta el historial completo en [CHANGELOG.md](CHANGELOG.md).
+Este repositorio utiliza **Versionamiento Semántico (`MAJOR.MINOR.PATCH`)**, etiquetas anotadas de Git (`v1.0.0`, `v2.0.0`, `v2.1.0`) y commits convencionales (`feat:`, `fix:`, `style:`, `docs:`, `chore:`). Consulta el historial completo en [CHANGELOG.md](CHANGELOG.md).

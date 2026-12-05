@@ -6,6 +6,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [2.1.0] — 2026-12-04
+
+### Agregado
+- **Nueva pestaña `🧭 Asesor Cloud` (Test interactivo de 10 preguntas)** en `reglas.py`, `tutor.py` y `app.py`:
+  - Cuestionario de 10 preguntas guiadas alineadas a los 4 capítulos del curso (tipo de solución, despliegue, disponibilidad, presupuesto, administración de servidores, patrón de tráfico, datos, ingesta/streaming/IoT, IA/ML/RAG y operación/CI-CD).
+  - Motor determinista `evaluar_asesor_cloud()` (0 cuota de Gemini) que recomienda modelo de servicio, especificaciones orientativas, perfil cualitativo de costo, tabla personalizada en Google Cloud / AWS / Azure (desde `temario.EQUIVALENTES`) y **diagrama de arquitectura USTA generado automáticamente**.
+  - 3 perfiles rápidos de ejemplo precargables (*App Web IA/RAG*, *Pipeline Analítico + ML*, *Plataforma IoT Tiempo Real*).
+  - Botón opcional **«✨ Ampliar con consejos de Gemini»** (1 consulta con caché en memoria) que genera plan de arranque en 4 pasos, dimensionamiento orientativo y riesgos a evitar.
+  - Descarga de la especificación completa en Markdown (**`📥 Descargar guía (.md)`**).
+
+### Corregido
+- **Logs limpios (`dibujo.py`):** reemplazado `fontweight="medium"` por `fontweight="normal"` para eliminar el aviso de fuente `DejaVu Sans` en el contenedor `python:3.11-slim`.
+
+---
+
 ## [2.0.0] — 2026-12-02
 
 ### Agregado
