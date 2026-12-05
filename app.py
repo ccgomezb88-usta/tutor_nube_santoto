@@ -13,7 +13,7 @@ import gemini_cliente as gc
 import tutor
 from temario import CAPITULOS, TEMAS
 
-APP_VERSION = "2.1.1"
+APP_VERSION = "2.1.2"
 EQUIPO = (
     "Karol Nathaly Romero González · Daniela Suárez Miranda · "
     "Diana Dorado · Christian Camilo Gómez Bautista"
@@ -463,6 +463,91 @@ button.primary:hover {
 .dark .pill-hybrid { background: #16335B; color: #93C5FD; }
 .dark .pill-rules  { background: #0C3B4E; color: #7DD3FC; }
 .dark .pill-ai     { background: #452B08; color: #FCD34D; }
+
+/* Tablas limpias sin cortes a mitad de palabra */
+.usta-table-wrap {
+  overflow-x: auto;
+}
+
+.usta-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.usta-table-wrap th {
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  overflow-wrap: normal !important;
+  padding: 8px 10px !important;
+}
+
+.usta-table-wrap td {
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  hyphens: none !important;
+  padding: 7px 10px !important;
+}
+
+/* Tabla de eventos de observabilidad */
+.usta-events-box {
+  margin-top: 8px;
+  border-radius: 10px;
+  border: 1px solid #DCE4EE;
+  background: #F8FAFC;
+  overflow-x: auto;
+}
+
+.usta-events-title {
+  padding: 8px 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #102B52 !important;
+  border-bottom: 1px solid #DCE4EE;
+}
+
+.usta-events-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.usta-events-table th {
+  text-align: left;
+  padding: 7px 12px;
+  color: #475569 !important;
+  border-bottom: 1px solid #E2E8F0;
+  white-space: nowrap;
+}
+
+.usta-events-table td {
+  padding: 7px 12px;
+  color: #1E293B !important;
+  border-bottom: 1px solid #EEF2F7;
+  white-space: nowrap;
+}
+
+.dark .usta-events-box {
+  background: #0B1B34 !important;
+  border-color: #1E3A5F !important;
+}
+
+.dark .usta-events-title {
+  color: #F2CC4D !important;
+  border-bottom-color: #1E3A5F !important;
+}
+
+.dark .usta-events-table th {
+  color: #94A3B8 !important;
+  border-bottom-color: #1E3A5F !important;
+}
+
+.dark .usta-events-table td {
+  color: #E2E8F0 !important;
+  border-bottom-color: #152949 !important;
+}
 """
 
 TEMA_USTA = gr.themes.Soft(
@@ -473,11 +558,26 @@ TEMA_USTA = gr.themes.Soft(
 
 
 def panel_observabilidad_html():
-    """Renderiza KPIs en vivo de cuota, latencia y caché (Observabilidad — Tema 4.5)."""
+    """Renderiza KPIs en vivo y el registro de eventos recientes (Observabilidad — Tema 4.5)."""
     m = gc.obtener_metricas()
     pct_disponible = round((m["restantes"] / m["limite_diario"]) * 100) if m["limite_diario"] else 0
     lat_str = f"{m['latencia_promedio_ms']} ms" if m["llamadas_exitosas"] else "—"
     ultima_str = f"Última: {m['ultima_latencia_ms']} ms" if m["ultima_latencia_ms"] is not None else "Sin llamadas aún"
+
+    eventos = m.get("eventos") or []
+    if eventos:
+        filas_ev = "".join(
+            f"<tr><td>{ev['hora']}</td><td>{ev['operacion']}</td><td>{ev['origen']}</td>"
+            f"<td>{ev['latencia_ms']} ms</td><td>{ev['estado']}</td></tr>"
+            for ev in eventos
+        )
+    else:
+        filas_ev = (
+            "<tr><td colspan='5' style='opacity:0.8;'>"
+            "Aún no hay consultas registradas en este contenedor. Haga clic en «Probar conexión con Gemini» o use cualquier pestaña con IA."
+            "</td></tr>"
+        )
+
     return f"""
     <div class="usta-obs-grid">
       <div class="usta-kpi" style="border-left-color:#1C457C;">
@@ -504,13 +604,23 @@ def panel_observabilidad_html():
         <div class="usta-kpi-sub">Inicio: {m['inicio_utc']}</div>
       </div>
     </div>
+    <div class="usta-events-box">
+      <div class="usta-events-title">Registro de actividad reciente (telemetría en memoria · sin datos personales)</div>
+      <table class="usta-events-table">
+        <thead>
+          <tr><th>Hora</th><th>Operación</th><th>Origen</th><th>Latencia</th><th>Estado</th></tr>
+        </thead>
+        <tbody>{filas_ev}</tbody>
+      </table>
+    </div>
     """
 
 
 def probar_conexion():
     """Hace una consulta corta a Gemini para verificar la clave y actualiza el panel de observabilidad."""
     try:
-        r = gc.preguntar("Responde en una sola frase: ¿qué es la computación en la nube?")
+        r = gc.preguntar("Responde en una sola frase: ¿qué es la computación en la nube?",
+                         etiqueta="Prueba conexión")
         lat = gc.obtener_metricas().get("ultima_latencia_ms")
         return f"✅ Conexión correcta ({lat} ms). Gemini respondió:\n" + r.text, panel_observabilidad_html()
     except Exception as e:

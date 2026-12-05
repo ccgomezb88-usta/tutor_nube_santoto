@@ -131,7 +131,7 @@ def explicar(etiqueta, nivel, ignorar_cache, estado):
 
     # 1) Consultar caché en memoria (0 cuota, <5 ms) salvo que se pida regenerar
     if not ignorar_cache:
-        en_cache = gc.obtener_cache(clave_cache)
+        en_cache = gc.obtener_cache(clave_cache, etiqueta=f"Explicar · {tema_id} ({nivel})")
         if en_cache is not None:
             e = en_cache["datos"]
             limpio = reglas.limpiar_diagrama(e.get("componentes", []), e.get("conexiones", []))
@@ -158,7 +158,7 @@ def explicar(etiqueta, nivel, ignorar_cache, estado):
 
     try:
         r = gc.preguntar(_contexto_tema(tema_id) + "\n" + detalle, esquema=Explicacion,
-                         instrucciones=INSTRUCCIONES_EXPLICAR)
+                         instrucciones=INSTRUCCIONES_EXPLICAR, etiqueta=f"Explicar · {tema_id} ({nivel})")
         e = r.parsed.model_dump() if r.parsed else json.loads(r.text)
         gc.guardar_cache(clave_cache, {"datos": e})
     except Exception as error:
@@ -198,7 +198,8 @@ def quiz_gemini(etiqueta):
     """Crea 5 preguntas con Gemini; las que no cumplen las reglas se cambian por preguntas del banco."""
     tema_id = reglas.id_tema(etiqueta)
     try:
-        r = gc.preguntar(_contexto_tema(tema_id), esquema=Quiz, instrucciones=INSTRUCCIONES_QUIZ)
+        r = gc.preguntar(_contexto_tema(tema_id), esquema=Quiz,
+                         instrucciones=INSTRUCCIONES_QUIZ, etiqueta=f"Quiz · {tema_id}")
         datos = r.parsed.model_dump() if r.parsed else json.loads(r.text)
         quiz, cambiadas = reglas.preparar_quiz(datos.get("preguntas", []), tema_id)
         nota = ("" if not cambiadas else " Se cambió 1 pregunta que no cumplía las reglas por una del banco."
@@ -281,7 +282,8 @@ def conversar(mensaje, estado):
     aviso = ("" if not ocultos else " 🔒 Se ocultó 1 dato sensible antes de enviar la pregunta." if ocultos == 1
              else f" 🔒 Se ocultaron {ocultos} datos sensibles antes de enviar la pregunta.")
     try:
-        r = gc.preguntar(conversacion, instrucciones=INSTRUCCIONES_CHAT + "\n" + contexto)
+        r = gc.preguntar(conversacion, instrucciones=INSTRUCCIONES_CHAT + "\n" + contexto,
+                         etiqueta=f"Preguntar · {estado['tema'] or 'General'}")
         respuesta = r.text or "No obtuve respuesta. Intente reformular la pregunta."
     except Exception as e:
         vista = historial + [{"role": "user", "content": mensaje},
@@ -345,9 +347,10 @@ def pestana_explicar(estado):
                 descargar = gr.DownloadButton("📥 Descargar ficha (.md)", value=ficha_inicial, scale=1)
             texto = gr.Markdown(texto_inicial)
         with gr.Column(scale=6):
-            imagen = gr.Image(label="Diagrama del tema", value=_diagrama_base("1.1"))
+            gr.Markdown("**Diagrama del tema**")
+            imagen = gr.Image(label="Diagrama del tema", value=_diagrama_base("1.1"), show_label=False)
             gr.Markdown("**Equivalentes en Google Cloud, AWS y Azure** *(tabla fija, no la escribe Gemini)*")
-            tabla = gr.Markdown(tabla_inicial)
+            tabla = gr.Markdown(tabla_inicial, elem_classes=["usta-table-wrap"])
     tema.change(ver_tema, inputs=[tema], outputs=[texto, imagen, tabla, descargar])
     boton.click(explicar, inputs=[tema, nivel, ignorar_cache, estado],
                 outputs=[texto, imagen, tabla, estado, descargar])
@@ -367,11 +370,13 @@ def pestana_quiz():
     calificar = gr.Button("✅ Calificar respuestas", variant="primary")
     resultado = gr.Markdown()
     with gr.Row():
-        with gr.Column(scale=3):
-            progreso = gr.Image(label="Progreso de esta sesión", value=dibujo.grafico_progreso([]), height=340)
-        with gr.Column(scale=2):
+        with gr.Column(scale=7):
+            gr.Markdown("#### 📈 Progreso de esta sesión")
+            progreso = gr.Image(label="Progreso de esta sesión", value=dibujo.grafico_progreso([]),
+                                height=340, show_label=False)
+        with gr.Column(scale=5):
             gr.Markdown("#### 📊 Diagnóstico por capítulo")
-            diagnostico = gr.Markdown(reglas.resumen_por_capitulo([]))
+            diagnostico = gr.Markdown(reglas.resumen_por_capitulo([]), elem_classes=["usta-table-wrap"])
     salidas = [encabezado, *radios, quiz, resultado]
     con_ia.click(_con_tema(quiz_gemini), inputs=[tema], outputs=salidas)
     sin_ia.click(_con_tema(quiz_banco), inputs=[tema], outputs=salidas)
@@ -393,7 +398,7 @@ def pestana_comparar():
             buscar = gr.Button("🔍 Buscar equivalentes", variant="primary")
             botones_ejemplo("Búsquedas de ejemplo", BUSQUEDAS_EJEMPLO, busqueda)
     mensaje = gr.Markdown()
-    tabla = gr.Markdown(reglas.a_markdown(reglas.tabla_equivalentes()))
+    tabla = gr.Markdown(reglas.a_markdown(reglas.tabla_equivalentes()), elem_classes=["usta-table-wrap"])
     capitulo.change(comparar_capitulo, inputs=[capitulo], outputs=[mensaje, tabla])
     caso_uso.change(comparar_caso_uso, inputs=[caso_uso], outputs=[mensaje, tabla])
     buscar.click(comparar_busqueda, inputs=[busqueda], outputs=[mensaje, tabla])
@@ -474,7 +479,7 @@ def ampliar_asesor_gemini(*respuestas):
     diagrama = dibujo.diagrama_tema("Arquitectura recomendada · Asesor Cloud USTA", componentes, conexiones)
     clave_cache = ("asesor_v21", tuple(respuestas))
 
-    en_cache = gc.obtener_cache(clave_cache)
+    en_cache = gc.obtener_cache(clave_cache, etiqueta="Asesor Cloud · Consejos")
     if en_cache is not None:
         detalle = "⚡ **Consejos de Gemini servidos desde caché (0 cuota)**\n\n" + en_cache
         guia = reglas.generar_guia_arquitectura_md(respuestas, resumen_md, tabla_md, detalle)
@@ -491,7 +496,7 @@ def ampliar_asesor_gemini(*respuestas):
         f"- Servicios sugeridos: {', '.join(espec['categorias'])}"
     )
     try:
-        r = gc.preguntar(prompt, instrucciones=INSTRUCCIONES_ASESOR)
+        r = gc.preguntar(prompt, instrucciones=INSTRUCCIONES_ASESOR, etiqueta="Asesor Cloud · Consejos")
         cuerpo = r.text or "No se obtuvo respuesta. Intente nuevamente."
         gc.guardar_cache(clave_cache, cuerpo)
         lat = gc.obtener_metricas().get("ultima_latencia_ms")
@@ -547,9 +552,10 @@ def pestana_asesor():
                 "_Opcional: haga clic en «✨ Ampliar con consejos de Gemini» si desea un plan de arranque y alertas de riesgo personalizadas (1 consulta)._"
             )
         with gr.Column(scale=6):
-            diagrama_out = gr.Image(label="Diagrama de arquitectura sugerida", value=diag_ini)
+            gr.Markdown("**Diagrama de arquitectura sugerida**")
+            diagrama_out = gr.Image(label="Diagrama de arquitectura sugerida", value=diag_ini, show_label=False)
             gr.Markdown("**Servicios recomendados en Google Cloud, AWS y Azure** *(tabla oficial verificada)*")
-            tabla_out = gr.Markdown(tabla_ini_md)
+            tabla_out = gr.Markdown(tabla_ini_md, elem_classes=["usta-table-wrap"])
 
     # Conectar presets para cargar las 10 respuestas y ejecutar diagnóstico inmediato
     for nombre, btn in botones_preset:

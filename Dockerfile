@@ -1,10 +1,10 @@
-# Receta del contenedor de la app «Tutor de la nube» (v2.1.1)
+# Receta del contenedor de la app «Tutor de la nube» (v2.1.2)
 # Imagen base: Python 3.11 en versión liviana (slim)
 FROM python:3.11-slim
 
 LABEL org.opencontainers.image.title="Tutor de la Nube — USTA" \
       org.opencontainers.image.description="App educativa de Computación en la Nube (Maestría en Ciencia de Datos, Universidad Santo Tomás)" \
-      org.opencontainers.image.version="2.1.1" \
+      org.opencontainers.image.version="2.1.2" \
       org.opencontainers.image.authors="Karol Romero, Daniela Suárez, Diana Dorado, Christian Gómez"
 
 # Sin archivos .pyc y con mensajes inmediatos en los registros de Render

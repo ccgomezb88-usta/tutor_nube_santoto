@@ -6,6 +6,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ---
 
+## [2.1.2] — 2026-12-04
+
+### Agregado
+- **Registro de actividad reciente en Observabilidad (`gemini_cliente.py` + `app.py`):** mini-tabla en vivo dentro de `🏠 Inicio` con los últimos 8 eventos (hora UTC, operación, origen `Gemini API` vs. `⚡ Caché`, latencia en ms y estado), sin almacenar datos personales.
+
+### Corregido
+- **Solapamiento de etiquetas (`tutor.py`):** ocultada la etiqueta flotante de Gradio (`show_label=False`) en los diagramas y en el gráfico de progreso de `📝 Quiz` para evitar que tape el título de Matplotlib.
+- **Legibilidad de tablas (`app.py` + `tutor.py`):** ajuste de proporciones y CSS (`.usta-table-wrap`) para evitar que los encabezados y celdas de las tablas multinube y de diagnóstico por capítulo se partan a mitad de palabra.
+
+---
+
 ## [2.1.1] — 2026-12-04
 
 ### Corregido

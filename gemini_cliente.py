@@ -33,7 +33,22 @@ _estado = {
     "aciertos_cache": 0,
     "latencia_total_ms": 0.0,
     "ultima_latencia_ms": None,
+    "eventos": [],
 }
+_MAX_EVENTOS = 8
+
+
+def _registrar_evento(operacion, origen, latencia_ms, estado):
+    """Guarda los últimos eventos operativos (ring buffer en memoria, sin datos personales)."""
+    hora = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S UTC")
+    _estado["eventos"].insert(0, {
+        "hora": hora,
+        "operacion": operacion,
+        "origen": origen,
+        "latencia_ms": latencia_ms,
+        "estado": estado,
+    })
+    del _estado["eventos"][_MAX_EVENTOS:]
 
 
 def _obtener_cliente():
@@ -61,12 +76,13 @@ def consultas_restantes():
         return max(LIMITE_DIARIO - _estado["usadas"], 0)
 
 
-def obtener_cache(clave):
+def obtener_cache(clave, etiqueta="Caché"):
     """Devuelve el valor en caché si existe y registra el acierto."""
     with _bloqueo:
         if clave in _cache:
             _cache.move_to_end(clave)
             _estado["aciertos_cache"] += 1
+            _registrar_evento(etiqueta, "⚡ Caché", 1, "⚡ Hit (0 cuota)")
             return _cache[clave]
         return None
 
@@ -109,10 +125,11 @@ def obtener_metricas():
             "latencia_promedio_ms": latencia_prom,
             "ultima_latencia_ms": _estado["ultima_latencia_ms"],
             "inicio_utc": _inicio_utc,
+            "eventos": list(_estado["eventos"]),
         }
 
 
-def preguntar(contenido, esquema=None, instrucciones=None):
+def preguntar(contenido, esquema=None, instrucciones=None, etiqueta="Consulta Gemini"):
     """
     Envía una consulta a Gemini y devuelve la respuesta completa.
 
@@ -147,16 +164,19 @@ def preguntar(contenido, esquema=None, instrucciones=None):
                 _estado["llamadas_exitosas"] += 1
                 _estado["latencia_total_ms"] += latencia_ms
                 _estado["ultima_latencia_ms"] = latencia_ms
+                _registrar_evento(etiqueta, "Gemini API", latencia_ms, "✅ OK")
             return respuesta
         except errors.ServerError:
             if intento == 2:            # segundo fallo seguido: no se descuenta cuota
                 with _bloqueo:
                     _estado["llamadas_fallidas"] += 1
+                    _registrar_evento(etiqueta, "Gemini API", round((time.perf_counter() - inicio) * 1000), "⚠️ Saturado (503)")
                 raise RuntimeError("Gemini está saturado en este momento. Intenta de nuevo en un minuto.")
             time.sleep(4)               # error 500 o 503: se espera y se reintenta una vez
         except errors.ClientError as e:
             with _bloqueo:
                 _estado["llamadas_fallidas"] += 1
+                _registrar_evento(etiqueta, "Gemini API", round((time.perf_counter() - inicio) * 1000), f"⚠️ Error {e.code}")
             if e.code == 429:
                 raise RuntimeError("Se alcanzó el límite de consultas por minuto de Gemini. "
                                    "Espera un minuto e intenta de nuevo.")
@@ -164,4 +184,5 @@ def preguntar(contenido, esquema=None, instrucciones=None):
         except Exception:
             with _bloqueo:
                 _estado["llamadas_fallidas"] += 1
+                _registrar_evento(etiqueta, "Gemini API", round((time.perf_counter() - inicio) * 1000), "❌ Error")
             raise
